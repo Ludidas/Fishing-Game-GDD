@@ -27,7 +27,7 @@ public class GrappleComponent : MonoBehaviour
     public float reelInSpeed = 5f;
     public float reelOutSpeed = 2f;
     public float swingForce = 2f;
-    public LayerMask grappleLayer;
+    public float maxStretchDistance = 4f;
 
     [Header("Hook Travel Settings")]
     public float hookSpeed = 40f;
@@ -38,6 +38,7 @@ public class GrappleComponent : MonoBehaviour
     private Vector2 hookTipPosition;
     private Vector2 hookTravelDirection;
     private bool wasGrappledAbove;
+    private HookableComponent currentHookedObject;
 
     /// <summary>
     /// Initialize the lineRenderer (TODO: this is temporary until we have a sprite for the fishing line)
@@ -57,7 +58,7 @@ public class GrappleComponent : MonoBehaviour
         if (currentState == GrappleState.Hooked)
         {
             lineRenderer.SetPosition(0, transform.position);
-            lineRenderer.SetPosition(1, springJoint.connectedAnchor);
+            lineRenderer.SetPosition(1, GetWorldAnchorPosition());
         }
         else if (currentState == GrappleState.Hooking)
         {
@@ -76,6 +77,14 @@ public class GrappleComponent : MonoBehaviour
         
         if (currentState == GrappleState.Hooked)
         {
+            if (currentHookedObject != null && 
+            currentHookedObject.hookType != HookableComponent.HookType.Static && 
+            springJoint.connectedBody == null)
+            {
+                Unhook();
+                return;
+            }
+
             DebugViewer.Log("Rope Length", currentGrappleLength.ToString("F1"));
             SetSpringJointDistance();
         }
@@ -98,15 +107,22 @@ public class GrappleComponent : MonoBehaviour
     {
         if (currentState != GrappleState.Hooked) return;
 
-        float actualDist = Vector2.Distance(rb.position, springJoint.connectedAnchor);
+        float actualDist = Vector2.Distance(rb.position, GetWorldAnchorPosition());
         DebugViewer.Log("Actual Distance", actualDist.ToString("F1"));
 
-        if(actualDist > currentGrappleLength)
+        // Snap the hook if overstretched
+        if (actualDist > currentGrappleLength + maxStretchDistance)
         {
-            springJoint.distance = Mathf.Min(actualDist, currentGrappleLength);
+            Unhook();
+            return;
+        }
+
+        if (actualDist > currentGrappleLength)
+        {
+            springJoint.distance = currentGrappleLength;
             springJoint.enabled = true;
         }
-        else
+        else if (actualDist < currentGrappleLength)
         {
             springJoint.enabled = false;
         }
@@ -129,7 +145,9 @@ public class GrappleComponent : MonoBehaviour
     {
         if (currentState != GrappleState.Hooked) return false;
 
-        return Vector2.Distance(rb.position, springJoint.connectedAnchor) >= currentGrappleLength;
+        if (IsPullingObject()) return false;
+
+        return Vector2.Distance(rb.position, GetWorldAnchorPosition()) >= currentGrappleLength;
     }
 
     /// <summary>
@@ -181,16 +199,35 @@ public class GrappleComponent : MonoBehaviour
     /// Attaches the grapple to a specific point
     /// </summary>
     /// <param name="point">The point to attach the grapple to.</param>
-    private void AttachHook(Vector2 point)
+    /// <param name="hookableComponent">The hookable component to attach to.</param>
+    private void AttachHook(Vector2 point, HookableComponent hookableComponent)
     {
-        springJoint.connectedAnchor = point;
-        currentGrappleLength = Vector2.Distance(transform.position, point);
+        currentHookedObject = hookableComponent;
+        Vector2 anchorPos = currentHookedObject != null ? currentHookedObject.GetHookPosition(point) : point;
+
+        if (currentHookedObject != null && 
+        currentHookedObject.hookType != HookableComponent.HookType.Static && 
+        currentHookedObject.Rb != null
+        && currentHookedObject.canBeHooked)
+        {
+            springJoint.connectedBody = currentHookedObject.Rb;
+            springJoint.connectedAnchor = currentHookedObject.Rb.transform.InverseTransformPoint(anchorPos);
+        }
+        else
+        {
+            springJoint.connectedBody = null;
+            springJoint.connectedAnchor = anchorPos;
+        }
+
+        currentGrappleLength = Vector2.Distance(transform.position, anchorPos);
         currentMaxGrappleLength = currentGrappleLength;
         springJoint.distance = currentGrappleLength;
         springJoint.enabled = true;
 
-        wasGrappledAbove = point.y > rb.position.y;
+        wasGrappledAbove = anchorPos.y > rb.position.y;
         currentState = GrappleState.Hooked;
+
+        currentHookedObject?.NotifyHooked();
     }
 
     /// <summary>
@@ -200,11 +237,28 @@ public class GrappleComponent : MonoBehaviour
     {
         float hookDistance = hookSpeed * Time.fixedDeltaTime;
 
-        RaycastHit2D hit = Physics2D.Raycast(hookTipPosition, hookTravelDirection, hookDistance, grappleLayer);
-        if(hit.collider != null)
+        RaycastHit2D[] hits = Physics2D.RaycastAll(hookTipPosition, hookTravelDirection, hookDistance);
+        foreach (RaycastHit2D hit in hits)
         {
-            AttachHook(hit.point);
-            return;
+            if (hit.collider.transform.IsChildOf(transform)) continue;
+
+            if (hit.collider.TryGetComponent(out HookableComponent hookableComponent))
+            {
+                if (!hookableComponent.canBeHooked)
+                {
+                    Unhook();
+                    return;
+                }
+
+                AttachHook(hit.point, hookableComponent);
+                return;
+            }
+
+            if (!hit.collider.isTrigger)
+            {
+                Unhook();
+                return;
+            }
         }
 
         hookTipPosition += hookTravelDirection * hookDistance;
@@ -216,10 +270,24 @@ public class GrappleComponent : MonoBehaviour
     }
 
     /// <summary>
+    /// Checks if the grapple is currently pulling an object.
+    /// </summary>
+    /// <returns></returns>
+    public bool IsPullingObject()
+    {
+        return currentHookedObject != null &&
+            currentHookedObject.hookType == HookableComponent.HookType.Pullable && 
+            currentHookedObject.Rb != null;
+    }
+
+    /// <summary>
     /// Unhooks the grapple from the surface and resets its state.
     /// </summary>
     public void Unhook()
     {
+        currentHookedObject?.NotifyUnhooked();
+        currentHookedObject = null;
+
         currentState = GrappleState.Idle;
 
         currentGrappleLength = 0;
@@ -227,6 +295,7 @@ public class GrappleComponent : MonoBehaviour
         wasGrappledAbove = false;
 
         if(lineRenderer != null) lineRenderer.enabled = false;
+        springJoint.connectedBody = null;
         springJoint.enabled = false;
     }
 
@@ -261,5 +330,19 @@ public class GrappleComponent : MonoBehaviour
     public bool WasGrappledAbove()
     {
         return wasGrappledAbove;
+    }
+
+    /// <summary>
+    /// Retrieves the position for the anchor of the spring joint
+    /// </summary>
+    /// <returns></returns>
+    public Vector2 GetWorldAnchorPosition()
+    {
+        if (springJoint.connectedBody != null)
+        {
+            return springJoint.connectedBody.transform.TransformPoint(springJoint.connectedAnchor);
+        }
+
+        return springJoint.connectedAnchor;
     }
 }
