@@ -1,4 +1,6 @@
 using UnityEngine;
+using System.Collections;
+using System.Collections.Generic;
 
 /// <summary>
 /// Provides movement capabilities for the object
@@ -7,6 +9,7 @@ public class MovementComponent : MonoBehaviour
 {
     [Header("Components")]
     [SerializeField] private GrappleComponent grappleComponent;
+    [SerializeField] private Collider2D playerCollider;
 
     [Header("Movement")]
     public float moveSpeed = 5f;
@@ -33,10 +36,30 @@ public class MovementComponent : MonoBehaviour
     public float groundCheckHeight = 0.2f;
     public LayerMask groundLayer;
 
+    [Header("One Way Platform")]
+    public float maxDropThroughTime = 0.25f;
+
 
     private bool canMove = true;
     private bool isGrounded;
     private float facingDirection = 1f;
+    private List<Collider2D> ignoredPlatforms = new();
+    private float dropThroughTimer = 0f;
+
+    /// <summary>
+    /// Initialize components
+    /// </summary>
+    void Awake()
+    {
+        if(grappleComponent == null)
+        {
+            grappleComponent = GetComponent<GrappleComponent>();
+        }
+        if(playerCollider == null)
+        {
+            playerCollider = GetComponent<Collider2D>();
+        }
+    }
 
     /// <summary>
     /// Updates Timers every frame
@@ -45,6 +68,7 @@ public class MovementComponent : MonoBehaviour
     {
         UpdateCoyoteTimer();
         UpdateJumpBufferTimer();
+        UpdateDropThroughTimer();
     }
     
     /// <summary>
@@ -77,6 +101,21 @@ public class MovementComponent : MonoBehaviour
         if (jumpBufferTimer > 0f && coyoteTimer > 0f)
         {
             ExecuteJump();
+        }
+    }
+
+    /// <summary>
+    /// Drop through timer allows for the player to ignore one way platform collision for a brief time
+    /// to fall through with down + jump
+    /// </summary>
+    private void UpdateDropThroughTimer()
+    {
+        if (dropThroughTimer <= 0f) return;
+
+        dropThroughTimer -= Time.deltaTime;
+        if (dropThroughTimer <= 0f)
+        {
+            RestoreIgnoredPlatforms();
         }
     }
 
@@ -191,6 +230,71 @@ public class MovementComponent : MonoBehaviour
         {
             rb.linearVelocity = new Vector2(rb.linearVelocity.x, rb.linearVelocity.y * jumpCancelMultiplier);
         }
+    }
+
+    /// <summary>
+    /// Attempts to drop through a one-way platform
+    /// </summary>
+    /// <returns>True if the player successfully drops through a platform, false otherwise</returns>
+    public bool TryDropThrough()
+    {
+        if (!canMove || !playerCollider) return false;
+
+        Collider2D[] hits = Physics2D.OverlapBoxAll(
+            groundCheck.position,
+             new Vector2(
+                groundCheckWidth, // might want to adjust this to be slightly smaller than the ground check
+                groundCheckHeight
+            ), 
+            0f, 
+            groundLayer
+        );
+
+        if (hits.Length == 0) return false;
+
+        // this check means we cant drop if we are also standing on a solid object
+        foreach (Collider2D hit in hits)
+        {
+            if (hit.GetComponent<PlatformEffector2D>() == null)
+            {
+                return false;
+            }
+        }
+
+        bool hasDropped = false;
+
+        // each one of these colliders are guaranteed to be one-way platforms
+        foreach (Collider2D hit in hits)
+        {
+            Physics2D.IgnoreCollision(playerCollider, hit, true);
+            if (!ignoredPlatforms.Contains(hit))
+            {
+                ignoredPlatforms.Add(hit);
+            }
+            hasDropped = true;
+        }
+
+        if(hasDropped)
+        {
+            dropThroughTimer = maxDropThroughTime;
+            coyoteTimer = 0f;
+            jumpBufferTimer = 0f;
+        }
+
+        return hasDropped;
+    }
+
+    /// <summary>
+    /// Restores the collision for any platform dropped through during the timer
+    /// </summary>
+    private void RestoreIgnoredPlatforms()
+    {
+        foreach (Collider2D platform in ignoredPlatforms)
+        {
+            Physics2D.IgnoreCollision(playerCollider, platform, false);
+        }
+        ignoredPlatforms.Clear();
+        dropThroughTimer = 0f;
     }
 
     /// <summary>
