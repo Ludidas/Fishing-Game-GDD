@@ -16,6 +16,8 @@ public class PlayerInput : MonoBehaviour
     [SerializeField]
     private GrappleComponent grappleComponent;
 
+    private Vector2 moveInput;
+
     /// <summary>
     /// Initialize the Input Handler
     /// </summary>
@@ -81,7 +83,7 @@ public class PlayerInput : MonoBehaviour
     {
         if (movementComponent == null) return;
 
-        Vector2 moveInput = playerControls.Player.Move.ReadValue<Vector2>();
+        moveInput = playerControls.Player.Move.ReadValue<Vector2>();
         float hInput = moveInput.x;
         if (Mathf.Abs(hInput) < 0.1f)
         {
@@ -149,6 +151,11 @@ public class PlayerInput : MonoBehaviour
     /// <param name="context"></param>
     void OnJumpPerformed(InputAction.CallbackContext context)
     {
+        if (moveInput.y < -0.5f && movementComponent != null && movementComponent.TryDropThrough())
+        {
+            return;
+        }
+
         movementComponent?.Jump();
     }
 
