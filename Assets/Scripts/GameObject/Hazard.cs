@@ -7,6 +7,9 @@ public class Hazard : MonoBehaviour
     private bool isTouchingHazard = false;
     private HealthComponent currentHealthComponent;
 
+    /// <summary>
+    /// Take damage if the player is touching the hazard
+    /// </summary>
     void Update()
     {
         if(isTouchingHazard) currentHealthComponent?.TakeDamage(damageTaken);
@@ -28,6 +31,10 @@ public class Hazard : MonoBehaviour
         }
     }
 
+    /// <summary>
+    /// Handle the player exiting the hazard
+    /// </summary>
+    /// <param name="obj"></param>
     void OnTriggerExit2D(Collider2D obj)
     {
         if (obj.CompareTag("Player"))
