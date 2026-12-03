@@ -192,7 +192,10 @@ public class MovementComponent : MonoBehaviour
         {
             if(grappleComponent.WasGrappledAbove() || grappleComponent.springJoint.connectedAnchor.y > rb.position.y)
             {
-                ExecuteJump();
+                if(grappleComponent.GetCurrentHookedObject().hookType is HookableComponent.HookType.Static)
+                {
+                    ExecuteJump();
+                }
             }
         }
     }
@@ -208,7 +211,7 @@ public class MovementComponent : MonoBehaviour
             rb.linearVelocity = new Vector2(rb.linearVelocity.x, 0f);
         }
 
-        if(grappleComponent && grappleComponent.currentState is GrappleComponent.GrappleState.Hooked)
+        if(grappleComponent && grappleComponent.currentState is GrappleComponent.GrappleState.Hooked && !grappleComponent.IsPullingObject())
         {
             rb.AddForce(new Vector2(0, jumpForce * grappleComponent.grappleJumpMultiplier), ForceMode2D.Impulse);
             grappleComponent.Unhook();
