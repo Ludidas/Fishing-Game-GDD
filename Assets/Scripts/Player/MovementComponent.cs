@@ -192,7 +192,10 @@ public class MovementComponent : MonoBehaviour
         {
             if(grappleComponent.WasGrappledAbove() || grappleComponent.springJoint.connectedAnchor.y > rb.position.y)
             {
-                ExecuteJump();
+                if(grappleComponent.GetCurrentHookedObject().hookType is HookableComponent.HookType.Static)
+                {
+                    ExecuteJump();
+                }
             }
         }
     }

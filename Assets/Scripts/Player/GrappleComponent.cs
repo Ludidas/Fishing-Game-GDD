@@ -345,4 +345,9 @@ public class GrappleComponent : MonoBehaviour
 
         return springJoint.connectedAnchor;
     }
+
+    public HookableComponent GetCurrentHookedObject()
+    {
+        return currentHookedObject;
+    }
 }
