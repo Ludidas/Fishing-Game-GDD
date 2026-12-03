@@ -39,5 +39,10 @@ public class GameManager : MonoBehaviour
         player.ResetSpeed();
         player.SetPosition(playerSpawnPoint.position);
         player.ResetGrapple();
+
+        if(player.TryGetComponent(out HealthComponent healthComponent))
+        {
+            healthComponent.SetMaxHealth();
+        }
     }
 }

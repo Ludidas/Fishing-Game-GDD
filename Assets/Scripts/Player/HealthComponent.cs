@@ -7,6 +7,30 @@ public class HealthComponent : MonoBehaviour
     private int currHealth;
     [SerializeField]
     private int maxHealth;
+    [SerializeField]
+    private int maxInvincibilityTimer;
+
+    private float invincibilityTimer;
+    private bool recentlyTookDamage = false;
+
+    void Update()
+    {
+        if(recentlyTookDamage)
+        {
+            if(invincibilityTimer > 0f)
+            {
+                invincibilityTimer -= Time.deltaTime;
+            }
+        }
+        else
+        {
+            if(invincibilityTimer <= 0f)
+            {
+                invincibilityTimer = 0f;
+                recentlyTookDamage = false;
+            }
+        }
+    }
 
     /// <summary>
     /// Takes damage from the specified amount.
@@ -14,11 +38,16 @@ public class HealthComponent : MonoBehaviour
     /// <param name="damage">The amount of damage to take.</param>
     public void TakeDamage(int damage)
     {
-        currHealth -= damage;
-        currHealth = Mathf.Clamp(currHealth, 0, maxHealth);
-        if (currHealth <= 0)
+        if(invincibilityTimer <= 0f)
         {
-            Die();
+            recentlyTookDamage = true;
+            invincibilityTimer = maxInvincibilityTimer;
+            currHealth -= damage;
+            currHealth = Mathf.Clamp(currHealth, 0, maxHealth);
+            if (currHealth <= 0)
+            {
+                Die();
+            }
         }
     }
 
@@ -32,11 +61,16 @@ public class HealthComponent : MonoBehaviour
         currHealth = Mathf.Clamp(currHealth, 0, maxHealth);
     }
 
+    public void SetMaxHealth()
+    {
+        currHealth = maxHealth;
+    }
+
     /// <summary>
     /// Calls the object's death function
     /// </summary>
     private void Die()
     {
-        // Implement death logic here
+        GameManager.Instance.PlayerDeath();
     }
 }
