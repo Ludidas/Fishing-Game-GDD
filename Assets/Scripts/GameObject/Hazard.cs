@@ -2,6 +2,7 @@ using UnityEngine;
 
 public class Hazard : MonoBehaviour
 {
+    public bool instaKill = false;
     public int damageTaken = 1;
     
     private bool isTouchingHazard = false;
@@ -25,6 +26,12 @@ public class Hazard : MonoBehaviour
         {
             if (obj.TryGetComponent(out HealthComponent healthComponent))
             {
+                if(instaKill)
+                {
+                    GameManager.Instance.PlayerDeath();
+                    return;
+                }
+                
                 isTouchingHazard = true;
                 currentHealthComponent = healthComponent;
             }

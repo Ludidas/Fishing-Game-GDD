@@ -57,6 +57,12 @@ public class GrappleComponent : MonoBehaviour
 
         if (currentState == GrappleState.Hooked)
         {
+            if (currentHookedObject == null)
+            {
+                Unhook();
+                return;
+            }
+
             lineRenderer.SetPosition(0, transform.position);
             lineRenderer.SetPosition(1, GetWorldAnchorPosition());
         }
@@ -77,6 +83,12 @@ public class GrappleComponent : MonoBehaviour
         
         if (currentState == GrappleState.Hooked)
         {
+            if (currentHookedObject == null)
+            {
+                Unhook();
+                return;
+            }
+
             if (currentHookedObject != null && 
             currentHookedObject.hookType != HookableComponent.HookType.Static && 
             springJoint.connectedBody == null)
@@ -285,7 +297,10 @@ public class GrappleComponent : MonoBehaviour
     /// </summary>
     public void Unhook()
     {
-        currentHookedObject?.NotifyUnhooked();
+        if(currentHookedObject != null)
+        {
+            currentHookedObject.NotifyUnhooked();
+        }
         currentHookedObject = null;
 
         currentState = GrappleState.Idle;
