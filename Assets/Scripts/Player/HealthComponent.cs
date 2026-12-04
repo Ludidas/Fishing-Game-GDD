@@ -11,7 +11,6 @@ public class HealthComponent : MonoBehaviour
     private int maxInvincibilityTimer;
 
     private float invincibilityTimer;
-    private bool recentlyTookDamage = false;
 
     /// <summary>
     /// Update invincibility timer when applicable
@@ -32,7 +31,6 @@ public class HealthComponent : MonoBehaviour
     {
         if(invincibilityTimer <= 0f)
         {
-            recentlyTookDamage = true;
             invincibilityTimer = maxInvincibilityTimer;
             currHealth -= damage;
             currHealth = Mathf.Clamp(currHealth, 0, maxHealth);
