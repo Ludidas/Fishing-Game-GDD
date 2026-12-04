@@ -18,20 +18,9 @@ public class HealthComponent : MonoBehaviour
     /// </summary>
     void Update()
     {
-        if(recentlyTookDamage)
+        if(invincibilityTimer > 0f)
         {
-            if(invincibilityTimer > 0f)
-            {
-                invincibilityTimer -= Time.deltaTime;
-            }
-        }
-        else
-        {
-            if(invincibilityTimer <= 0f)
-            {
-                invincibilityTimer = 0f;
-                recentlyTookDamage = false;
-            }
+            invincibilityTimer -= Time.deltaTime;
         }
     }
 
